@@ -109,7 +109,7 @@ eddy_z_min = -radius;
 eddy_z_max = 40.0 + radius;
 eddy_vol = std::abs((eddy_x_max - eddy_x_min) * (eddy_y_max - eddy_y_min) * (eddy_z_max - eddy_z_min));
 eddies = trunc(eddy_vol/(radius*radius*radius));
-// eddies = 380;
+eddies = 600;
 eddiesm2 = 2 * eddies;
 eddy_x_gbl = (double*)malloc(eddiesm2 * sizeof(double));
 eddy_y_gbl = (double*)malloc(eddiesm2 * sizeof(double));
@@ -364,7 +364,15 @@ double t_acc[T_NREG];
 for(int r=0; r<T_NREG; r++) t_acc[r] = 0.0;
 double t030_acc[2] = {0.0, 0.0};
 long n030[2] = {0, 0};
-double t_dummy, t_mark, t_prev, t_iter0, t030a, t030b;
+
+// use for kernel028 & kernel029
+double trk_acc[2] = {0.0, 0.0};
+long nrk[2] = {0, 0};
+
+OPS_instance *k030_inst = OPS_instance::getOPSInstance();
+const int k030_bs_x = k030_inst->OPS_block_size_x;
+const int k030_bs_y = k030_inst->OPS_block_size_y;
+double t_dummy, t_mark, t_prev, t_iter0, t030a, t030b, tka, tkb;
 double t_iter_acc = 0.0, t_iter_last = 0.0;
 for(iter=start_iter; iter<=start_iter+niter - 1; iter++)
 {
@@ -372,7 +380,8 @@ ops_timers_core(&t_dummy, &t_iter0);
 t_prev = t_iter0;
 simulation_time = tstart + dt*((iter - start_iter)+1);
 ops_update_const("simulation_time", 1, "double", &simulation_time);
-if(fmod(iter+1, 1) == 0){
+// if(fmod(iter+1, write_output_file) == 0  || fmod(iter+1, (write_output_file/2)) == 0){
+if(fmod(iter+1, write_output_file) == 0){
         ops_printf("Iteration: %d. Time-step: %.3e. Simulation time: %.5f. Time/iteration: %lf (prev iter).\n", iter+1, dt, simulation_time, t_iter_last);
         ops_NaNcheck(rho_B0);
 
@@ -424,6 +433,7 @@ nvtxRangePop();
 ops_timers_core(&t_dummy, &t_mark); t_acc[T_GATHER] += t_mark - t_prev; t_prev = t_mark;
 nvtxRangePushA("K030_pre_stage");
 ops_timers_core(&t_dummy, &t030a);
+k030_inst->OPS_block_size_x = 4; k030_inst->OPS_block_size_y = 32;
 int iteration_range_30_block0[] = {-2, 1, -2, block0np1 + 2, -2, block0np2 + 2};
 ops_par_loop(opensbliblock00Kernel030, "Dirichlet boundary dir0 side0", opensbliblock00, 3, iteration_range_30_block0,
 ops_arg_dat(x1_B0, 1, stencil_0_00_00_00_3, "double", OPS_READ),
@@ -444,6 +454,7 @@ ops_arg_gbl(eddy_eps_x_gbl, eddies, "int", OPS_READ),
 ops_arg_gbl(eddy_eps_y_gbl, eddies, "int", OPS_READ),
 ops_arg_gbl(eddy_eps_z_gbl, eddies, "int", OPS_READ),
 ops_arg_idx());
+k030_inst->OPS_block_size_x = k030_bs_x; k030_inst->OPS_block_size_y = k030_bs_y;
 ops_timers_core(&t_dummy, &t030b); t030_acc[0] += t030b - t030a; n030[0]++;
 t_acc[T_INFLOW] += t030b - t_prev; t_prev = t030b;
 nvtxRangePop();
@@ -477,6 +488,7 @@ ops_halo_transfer(periodicBC_direction2_side1_35_block0);
 ops_timers_core(&t_dummy, &t_mark); t_acc[T_BCS] += t_mark - t_prev; t_prev = t_mark;
 for(stage=0; stage<=2; stage++)
 {
+nvtxRangePushA("RK_stage");
 int iteration_range_1_block0[] = {-2, block0np0 + 2, -2, block0np1 + 2, -2, block0np2 + 2};
 ops_par_loop(opensbliblock00Kernel001, "CRu0_B0", opensbliblock00, 3, iteration_range_1_block0,
 ops_arg_dat(rho_B0, 1, stencil_0_00_00_00_3, "double", OPS_READ),
@@ -583,6 +595,8 @@ ops_par_loop(opensbliblock00Kernel015, "Derivative evaluation CD T_B0 xi2 ", ope
 ops_arg_dat(T_B0, 1, stencil_0_00_00_22_8, "double", OPS_READ),
 ops_arg_dat(wk11_B0, 1, stencil_0_00_00_00_3, "double", OPS_WRITE));
 
+nvtxRangePushA("K028_convective");
+ops_timers_core(&t_dummy, &tka);
 int iteration_range_28_block0[] = {0, block0np0, 0, block0np1, 0, block0np2};
 ops_par_loop(opensbliblock00Kernel028, "Convective terms", opensbliblock00, 3, iteration_range_28_block0,
 ops_arg_dat(D11_B0, 1, stencil_0_00_00_00_3, "double", OPS_READ),
@@ -610,7 +624,11 @@ ops_arg_dat(Residual2_B0, 1, stencil_0_00_00_00_3, "double", OPS_WRITE),
 ops_arg_dat(Residual3_B0, 1, stencil_0_00_00_00_3, "double", OPS_WRITE),
 ops_arg_dat(Residual4_B0, 1, stencil_0_00_00_00_3, "double", OPS_WRITE),
 ops_arg_idx());
+ops_timers_core(&t_dummy, &tkb); trk_acc[0] += tkb - tka; nrk[0]++;
+nvtxRangePop();
 
+nvtxRangePushA("K029_viscous");
+ops_timers_core(&t_dummy, &tka);
 int iteration_range_29_block0[] = {0, block0np0, 0, block0np1, 0, block0np2};
 ops_par_loop(opensbliblock00Kernel029, "Viscous terms", opensbliblock00, 3, iteration_range_29_block0,
 ops_arg_dat(D11_B0, 1, stencil_0_00_00_00_3, "double", OPS_READ),
@@ -637,6 +655,8 @@ ops_arg_dat(Residual2_B0, 1, stencil_0_00_00_00_3, "double", OPS_RW),
 ops_arg_dat(Residual3_B0, 1, stencil_0_00_00_00_3, "double", OPS_RW),
 ops_arg_dat(Residual4_B0, 1, stencil_0_00_00_00_3, "double", OPS_RW),
 ops_arg_idx());
+ops_timers_core(&t_dummy, &tkb); trk_acc[1] += tkb - tka; nrk[1]++;
+nvtxRangePop();
 
 int iteration_range_49_block0[] = {0, block0np0, 0, block0np1, 0, block0np2};
 ops_par_loop(opensbliblock00Kernel049, "Temporal solution advancement", opensbliblock00, 3, iteration_range_49_block0,
@@ -660,6 +680,7 @@ ops_arg_gbl(&rkB[stage], 1, "double", OPS_READ));
 
 nvtxRangePushA("K030_in_stage");
 ops_timers_core(&t_dummy, &t030a);
+k030_inst->OPS_block_size_x = 4; k030_inst->OPS_block_size_y = 32;
 int iteration_range_30_block0[] = {-2, 1, -2, block0np1 + 2, -2, block0np2 + 2};
 ops_par_loop(opensbliblock00Kernel030_copy, "Dirichlet boundary dir0 side0 copy", opensbliblock00, 3, iteration_range_30_block0,
 ops_arg_dat(x1_B0, 1, stencil_0_00_00_00_3, "double", OPS_READ),
@@ -672,6 +693,7 @@ ops_arg_dat(up_copy_B0, 1, stencil_0_00_00_00_3, "double", OPS_READ),
 ops_arg_dat(vp_copy_B0, 1, stencil_0_00_00_00_3, "double", OPS_READ),
 ops_arg_dat(wp_copy_B0, 1, stencil_0_00_00_00_3, "double", OPS_READ),
 ops_arg_idx());
+k030_inst->OPS_block_size_x = k030_bs_x; k030_inst->OPS_block_size_y = k030_bs_y;
 ops_timers_core(&t_dummy, &t030b); t030_acc[1] += t030b - t030a; n030[1]++;
 nvtxRangePop();
 
@@ -701,6 +723,7 @@ ops_arg_dat(rhou2_B0, 1, stencil_0_00_00_00_3, "double", OPS_RW));
 
 ops_halo_transfer(periodicBC_direction2_side0_34_block0);
 ops_halo_transfer(periodicBC_direction2_side1_35_block0);
+nvtxRangePop();
 }
 ops_timers_core(&t_dummy, &t_mark); t_acc[T_STAGES] += t_mark - t_prev; t_prev = t_mark;
 if(iter > start_averaging){
@@ -749,7 +772,9 @@ ops_arg_idx());
 ops_timers_core(&t_dummy, &t_mark); t_acc[T_STATS] += t_mark - t_prev; t_prev = t_mark;
 
 if (fmod(1 + iter,write_output_file) == 0 || iter == 0){
+nvtxRangePushA("io_hdf5_write");
 HDF5_IO_Write_0_opensbliblock00_dynamic(opensbliblock00, iter, rho_B0, rhou0_B0, rhou1_B0, rhou2_B0, rhoE_B0, x0_B0, x1_B0, x2_B0, D11_B0, T_B0, mu_B0, p_B0, HDF5_timing);
+nvtxRangePop();
 }
 
 ops_timers_core(&t_dummy, &t_mark); t_acc[T_IO] += t_mark - t_prev; t_prev = t_mark;
@@ -774,6 +799,10 @@ ops_printf("  %-24s %12.6e s  (tiling residual, should be ~0)\n", "unaccounted",
 ops_printf("  %-24s %12.6e s  (loop wall minus measured)\n", "outside loop body", (elapsed_end0-elapsed_start0) - t_iter_acc);
 ops_printf("  Kernel030 site 1 (pre-stage)  %12.6e s/call over %ld calls\n", n030[0] ? t030_acc[0]/n030[0] : 0.0, n030[0]);
 ops_printf("  Kernel030 site 2 (in-stage)   %12.6e s/call over %ld calls\n", n030[1] ? t030_acc[1]/n030[1] : 0.0, n030[1]);
+ops_printf("  K028 convective               %12.6e s/call over %ld calls  %6.2f %% of stages\n",
+            nrk[0] ? trk_acc[0]/nrk[0] : 0.0, nrk[0], 100.0*trk_acc[0]/t_acc[T_STAGES]);
+ops_printf("  K029 viscous                  %12.6e s/call over %ld calls  %6.2f %% of stages\n",
+            nrk[1] ? trk_acc[1]/nrk[1] : 0.0, nrk[1], 100.0*trk_acc[1]/t_acc[T_STAGES]);
 ops_printf("  Kernel030 both sites          %12.6e s/iter\n", (t030_acc[0]+t030_acc[1])/niter);
 
 // Per-rank CSV of regions and every OPS kernel; rank 0 only prints the table above.
@@ -790,6 +819,8 @@ ops_printf("  Kernel030 both sites          %12.6e s/iter\n", (t030_acc[0]+t030_
     fprintf(tf, "%d,%d,region,TOTAL measured,%d,%.9e,0\n", tr, tn, niter, t_iter_acc);
     fprintf(tf, "%d,%d,k030,site1 pre-stage,%ld,%.9e,0\n", tr, tn, n030[0], t030_acc[0]);
     fprintf(tf, "%d,%d,k030,site2 in-stage,%ld,%.9e,0\n",  tr, tn, n030[1], t030_acc[1]);
+    fprintf(tf, "%d,%d,rk,K028 convective,%ld,%.9e,0\n", tr, tn, nrk[0], trk_acc[0]);
+    fprintf(tf, "%d,%d,rk,K029 viscous,%ld,%.9e,0\n",    tr, tn, nrk[1], trk_acc[1]);
     OPS_instance *tinst = OPS_instance::getOPSInstance();
     for(int k=0; k<tinst->OPS_kern_max; k++)
       if (tinst->OPS_kernels[k].count > 0)
