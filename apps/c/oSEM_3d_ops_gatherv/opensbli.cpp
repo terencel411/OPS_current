@@ -289,8 +289,8 @@ ops_arg_dat(eddy_increment, 1, stencil_0_00_00_00_3, "double", OPS_WRITE),
 ops_arg_dat(eddy_eps_x, 1, stencil_0_00_00_00_3, "int", OPS_WRITE),
 ops_arg_dat(eddy_eps_y, 1, stencil_0_00_00_00_3, "int", OPS_WRITE),
 ops_arg_dat(eddy_eps_z, 1, stencil_0_00_00_00_3, "int", OPS_WRITE),
-ops_arg_dat(eddy_x_rng, 1, stencil_0_00_00_00_3, "int", OPS_READ),
-ops_arg_dat(eddy_bulk_rng, 5, stencil_0_00_00_00_3, "int", OPS_READ));
+ops_arg_dat(eddy_x_rng, 1, stencil_0_00_00_00_3, "double", OPS_READ),
+ops_arg_dat(eddy_bulk_rng, 5, stencil_0_00_00_00_3, "double", OPS_READ));
 
 ops_dat_global_fetch_data(eddy_x, 0, (char*)eddy_x_gbl);
 ops_dat_global_fetch_data(eddy_y, 0, (char*)eddy_y_gbl);
@@ -351,9 +351,9 @@ for(iter=start_iter; iter<=start_iter+niter - 1; iter++)
 {
 simulation_time = tstart + dt*((iter - start_iter)+1);
 ops_update_const("simulation_time", 1, "double", &simulation_time);
-if(fmod(iter+1, 1) == 0){
+if(fmod(iter+1, write_output_file) == 0){
         ops_timers(&inner_end, &elapsed_inner_end);
-        ops_printf("Iteration: %d. Time-step: %.3e. Simulation time: %.5f. Time/iteration: %lf.\n", iter+1, dt, simulation_time, (elapsed_inner_end - elapsed_inner_start)/1);
+        ops_printf("Iteration: %d. Time-step: %.3e. Simulation time: %.5f. Time/iteration: %lf.\n", iter+1, dt, simulation_time, (elapsed_inner_end - elapsed_inner_start)/write_output_file);
         ops_NaNcheck(rho_B0);
 
         {
@@ -386,7 +386,7 @@ ops_arg_dat(eddy_increment, 1, stencil_0_00_00_00_3, "double", OPS_READ),
 ops_arg_dat(eddy_eps_x, 1, stencil_0_00_00_00_3, "int", OPS_WRITE),
 ops_arg_dat(eddy_eps_y, 1, stencil_0_00_00_00_3, "int", OPS_WRITE),
 ops_arg_dat(eddy_eps_z, 1, stencil_0_00_00_00_3, "int", OPS_WRITE),
-ops_arg_dat(eddy_bulk_rng, 5, stencil_0_00_00_00_3, "int", OPS_READ));
+ops_arg_dat(eddy_bulk_rng, 5, stencil_0_00_00_00_3, "double", OPS_READ));
 
 ops_timers(&t_cpu, &pre_gather_end);
 gather_start = pre_gather_end;

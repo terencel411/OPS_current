@@ -701,8 +701,8 @@ int halo_p[] = {1, 0, 0};
 int halo_m[] = {-1, 0, 0};
 int size[] = {eddies, 1, 1};
 int base[] = {0, 0, 0};
-int* value = NULL;
-eddy_x_rng = ops_decl_dat(opensbliblock00, 1, size, base, halo_m, halo_p, value, "int", "eddy_x_rng");
+double* value = NULL;
+eddy_x_rng = ops_decl_dat(opensbliblock00, 1, size, base, halo_m, halo_p, value, "double", "eddy_x_rng");
 }
 ops_dat eddy_bulk_rng;
 {
@@ -710,8 +710,8 @@ int halo_p[] = {1, 0, 0};
 int halo_m[] = {-1, 0, 0};
 int size[] = {eddies, 1, 1};
 int base[] = {0, 0, 0};
-int* value = NULL;
-eddy_bulk_rng = ops_decl_dat(opensbliblock00, 5, size, base, halo_m, halo_p, value, "int", "eddy_bulk_rng");
+double* value = NULL;
+eddy_bulk_rng = ops_decl_dat(opensbliblock00, 5, size, base, halo_m, halo_p, value, "double", "eddy_bulk_rng");
 }
 
 ops_dat d_a11;
